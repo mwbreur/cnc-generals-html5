@@ -5476,9 +5476,9 @@ function executeGeneralsPowerAt(pos) {
             if (typeof playAudio === 'function') playAudio('artillery_fire', { volume: 0.85 }, 'china');
             for (let i = 0; i < 8; i++) {
                 setTimeout(() => {
-                        const scatter = pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 16, 0, (Math.random() - 0.5) * 16));
-                        if (typeof spawnEnhancedExplosion === 'function') spawnEnhancedExplosion(scatter, 0xff5722, 3.2, true, 'expl_artillery');
-                        if (typeof damageHostilesInRadius === 'function') damageHostilesInRadius(scatter, 8.0, 140, 'EXPLOSIVE', pseudoAttacker);
+                        const scatter = pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 32, 0, (Math.random() - 0.5) * 32));
+                        if (typeof spawnEnhancedExplosion === 'function') spawnEnhancedExplosion(scatter, 0xff5722, 2.8, true, 'expl_artillery');
+                        if (typeof damageHostilesInRadius === 'function') damageHostilesInRadius(scatter, 5.5, 80, 'EXPLOSIVE', pseudoAttacker);
                     }, i * 250);
             }
         }

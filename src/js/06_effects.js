@@ -6213,16 +6213,17 @@ function triggerArtilleryBarrageFX(targetPos, pseudoAttacker) {
             tick++;
             if (fired < totalShells && (tick === 1 || tick % 16 === 0)) {
                 const shellIdx = fired++;
-                const scatter = center.clone().add(new THREE.Vector3((Math.random() - 0.5) * 18, 0, (Math.random() - 0.5) * 18));
+                // Official INIZH.big ArtilleryBarrageDamageWeapon: ~105 building dmg spread across a wide ~32u zone (not all 10 shells stacking on 1 building)
+                const scatter = center.clone().add(new THREE.Vector3((Math.random() - 0.5) * 32, 0, (Math.random() - 0.5) * 32));
                 scatter.y = typeof getTerrainHeight === 'function' ? getTerrainHeight(scatter.x, scatter.z) : 0;
                 const skyOrigin = new THREE.Vector3(scatter.x - 18, scatter.y + 52, scatter.z - 14);
                 if (shellIdx % 2 === 0 && typeof playAudio === 'function') playAudio('shell_whistle', { volume: 0.55 });
                 const onShellHit = (hitPos) => {
                     const p = hitPos || scatter;
-                    spawnEnhancedExplosion(p, 0xff5722, 3.0, true, 'expl_artillery');
-                    spawnCraterDecal(p, 2.8, 420);
-                    if (typeof triggerScreenShake === 'function') triggerScreenShake(0.45);
-                    if (typeof damageHostilesInRadius === 'function') damageHostilesInRadius(p, 8.5, 145, 'EXPLOSIVE', pseudoAttacker);
+                    spawnEnhancedExplosion(p, 0xff5722, 2.8, true, 'expl_artillery');
+                    spawnCraterDecal(p, 2.6, 420);
+                    if (typeof triggerScreenShake === 'function') triggerScreenShake(0.40, p);
+                    if (typeof damageHostilesInRadius === 'function') damageHostilesInRadius(p, 5.5, 80, 'EXPLOSIVE', pseudoAttacker);
                 };
                 if (typeof spawnCannonShellProjectile === 'function') {
                     spawnCannonShellProjectile(skyOrigin, scatter, {
