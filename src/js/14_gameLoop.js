@@ -2501,12 +2501,16 @@ function animate() {
             if (typeof spawnSmokePuff === 'function') spawnSmokePuff(pos, 0x555555, 0.45);
             return;
         }
-        if (typeof spawnEnhancedExplosion === 'function') spawnEnhancedExplosion(pos, 0xff9f43, u.isAir ? 1.85 : 1.4, true, 'expl_vehicle');
-        else createImpactExplosion(pos);
-        if (typeof playAudio === 'function') playAudio('debris_vehicle', { volume: 0.65 });
-        if (typeof spawnExplosionDebris === 'function') spawnExplosionDebris(pos, u.isAir ? 9 : 6, u.isAir ? 1.3 : 1.0, false);
-        if (typeof spawnLingeringSmokeColumn === 'function') spawnLingeringSmokeColumn(pos, 110, 0x1f242c);
-        if (typeof spawnCraterDecal === 'function') spawnCraterDecal(pos, u.isAir ? 3.2 : 2.2, 320, 'explosive');
+        const blastPos = pos.clone();
+        blastPos.y += u.isAir ? 0.4 : 1.15;
+        const vScale = u.isAir ? 2.4 : Math.max(1.9, Math.min(4.2, (u.radius || 2.5) * 0.75));
+        if (typeof spawnEnhancedExplosion === 'function') spawnEnhancedExplosion(blastPos, 0xff7b29, vScale, true, 'expl_vehicle');
+        else createImpactExplosion(blastPos);
+        if (typeof triggerScreenShake === 'function' && (u.isAir || (u.radius || 0) >= 3.0)) triggerScreenShake(0.32, pos);
+        if (typeof playAudio === 'function') playAudio('debris_vehicle', { volume: 0.65, pos });
+        if (typeof spawnExplosionDebris === 'function') spawnExplosionDebris(blastPos, u.isAir ? 10 : 8, u.isAir ? 1.35 : 1.15, false);
+        if (typeof spawnLingeringSmokeColumn === 'function') spawnLingeringSmokeColumn(pos, 140, 0x1f242c);
+        if (typeof spawnCraterDecal === 'function') spawnCraterDecal(pos, u.isAir ? 3.4 : Math.max(2.4, (u.radius || 2.5) * 0.85), 360, 'explosive');
     }
 
     // PERF: only allocate/filter when at least one entity in the array actually died this frame

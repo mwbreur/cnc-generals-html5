@@ -1849,18 +1849,19 @@ function spawnEnhancedExplosion(pos, color = 0xffa502, scale = 1.0, isHeavy = fa
     const flashTex = _getFxSpriteTex('flash');
     const waveTex = _getFxSpriteTex('shockwave');
 
-    // 1. Bright core flash + billowing fireball sprites
+    // 1. Bright core flash + billowing fireball sprites (mix normal-blended dark-orange fire puffs + additive flash so blasts pop on bright desert sand)
     const fireballs = [];
-    const puffCount = isHeavy ? 5 : 3;
+    const puffCount = isHeavy ? 6 : 3;
     for (let f = 0; f < puffCount; f++) {
         const useFlash = (f === 0 && flashTex);
+        const isDarkFirePuff = (isHeavy && f >= 3 && fireTex);
         const mat = (fireTex || useFlash)
         ? new THREE.SpriteMaterial({
                 map: useFlash ? flashTex : fireTex,
-                color: f === 0 ? 0xffffff : color,
+                color: f === 0 ? 0xffffff : (isDarkFirePuff ? 0xd84315 : color),
                 transparent: true,
-                opacity: 1.0,
-                blending: THREE.AdditiveBlending,
+                opacity: isDarkFirePuff ? 0.92 : 1.0,
+                blending: isDarkFirePuff ? THREE.NormalBlending : THREE.AdditiveBlending,
                 depthWrite: false
         })
         : new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 1.0 });

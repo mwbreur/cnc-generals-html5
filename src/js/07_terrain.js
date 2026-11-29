@@ -1277,8 +1277,9 @@ function setupMapEnvironment(mapType = 'tournament_desert', mapSize = 600) {
                           + vNoise(u, v, 6) * 0.28
                           + vNoise(u, v, 12) * 0.13
                           + vNoise(u, v, 24) * 0.05;
-                    // Distinct sunlit clearings and soft billowing cloud shadow banks
-                    n = Math.max(0, Math.min(1, (n - 0.36) / 0.30));
+                    // Expand fBm contrast so ~60% of the map is bright sunlit and ~40% has crisp billowing cloud banks
+                    n = (n - 0.5) * 2.5 + 0.5;
+                    n = Math.max(0, Math.min(1, (n - 0.44) / 0.24));
                     n = n * n * (3 - 2 * n);
                     const val = Math.round(n * 255);
                     const idx = (py * cSize + px) * 4;
@@ -1297,7 +1298,7 @@ function setupMapEnvironment(mapType = 'tournament_desert', mapSize = 600) {
         }
     }
     if (typeof window !== 'undefined') {
-        const cloudScaleVal = Math.max(1.5, mapSize / 240.0);
+        const cloudScaleVal = Math.max(2.2, mapSize / 160.0);
         const cloudEnabled = !(window._gameOptions && window._gameOptions.cloudShadows === false);
         const fallbackTex = window._cloudShadowTexture || detailTex || terrainTexture;
         if (!window._cloudShadowUniforms) {
@@ -1371,9 +1372,11 @@ function setupMapEnvironment(mapType = 'tournament_desert', mapSize = 600) {
                 .replace('#include <map_fragment>', `#include <map_fragment>${detailFragBody}
                     if ( uCloudStrength > 0.001 ) {
                         vec2 cUv1 = vTerrainUv * uCloudScale + uCloudOffset;
-                        vec2 cUv2 = vTerrainUv * ( uCloudScale * 1.55 ) + uCloudOffset * 0.72 + vec2( 0.37, 0.19 );
-                        float cMask = texture2D( uCloudMap, cUv1 ).r * 0.68 + texture2D( uCloudMap, cUv2 ).r * 0.32;
-                        vec3 cloudTint = mix( vec3( 1.06, 1.04, 0.99 ), vec3( 0.42, 0.47, 0.58 ), cMask );
+                        vec2 cUv2 = vTerrainUv * ( uCloudScale * 1.45 ) + uCloudOffset * 0.72 + vec2( 0.37, 0.19 );
+                        float c1 = texture2D( uCloudMap, cUv1 ).r;
+                        float c2 = texture2D( uCloudMap, cUv2 ).r;
+                        float cMask = smoothstep( 0.22, 0.78, max( c1, c2 * 0.85 ) );
+                        vec3 cloudTint = mix( vec3( 1.07, 1.05, 1.00 ), vec3( 0.34, 0.40, 0.52 ), cMask );
                         diffuseColor.rgb *= mix( vec3( 1.0 ), cloudTint, uCloudStrength );
                     }
                 `);
