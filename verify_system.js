@@ -881,20 +881,21 @@ vm.runInContext(`
             throw new Error("Expected passenger kill to credit both passenger and transport Humvee! Got md.kills=" + md.kills + ", humvee.kills=" + humvee.kills);
         }
 
-        // C. Verify USA Vehicle Drones (Scout, Battle, Hellfire)
+        // C. Verify USA Vehicle Drones (Scout, Battle, Hellfire) — Scout Drone boosts visionRange & detectsStealth only (never weapon scanRange)
         const baseRange = paladin._baseScanRange;
+        const baseVision = paladin.visionRange || paladin.scanRange || 30;
         attachVehicleDrone(paladin, 'scout');
-        if (!paladin.drone || paladin.drone.type !== 'scout' || !paladin.detectsStealth || paladin.scanRange !== Math.round(baseRange * 1.5)) {
-            throw new Error("Scout drone failed to boost scanRange by 1.5x or enable detectsStealth!");
+        if (!paladin.drone || paladin.drone.type !== 'scout' || !paladin.detectsStealth || paladin.scanRange !== baseRange || paladin.visionRange !== Math.round(baseVision * 1.5)) {
+            throw new Error("Scout drone must boost visionRange by 1.5x and enable detectsStealth without altering weapon scanRange!");
         }
-        // Re-attaching scout drone must not stack scanRange infinitely
+        // Re-attaching scout drone must not stack visionRange infinitely
         attachVehicleDrone(paladin, 'scout');
-        if (paladin.scanRange !== Math.round(baseRange * 1.5)) {
-            throw new Error("Scout drone stacked scanRange improperly: " + paladin.scanRange);
+        if (paladin.visionRange !== Math.round(baseVision * 1.5) || paladin.scanRange !== baseRange) {
+            throw new Error("Scout drone stacked visionRange or altered scanRange improperly: " + paladin.visionRange + "/" + paladin.scanRange);
         }
         attachVehicleDrone(paladin, 'battle');
-        if (paladin.drone.type !== 'battle' || paladin.scanRange !== baseRange) {
-            throw new Error("Battle drone switch failed to restore base scanRange!");
+        if (paladin.drone.type !== 'battle' || paladin.visionRange !== baseVision || paladin.scanRange !== baseRange) {
+            throw new Error("Battle drone switch failed to restore base visionRange!");
         }
         attachVehicleDrone(paladin, 'hellfire');
         if (paladin.drone.type !== 'hellfire') {

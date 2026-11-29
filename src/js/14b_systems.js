@@ -208,9 +208,11 @@ function processEnemyCombat() {
             let targetRadius = fireTarget ? (fireTarget.radius || 0) : 0;
             let distToTarget = targetPos ? distBetween(enemy.mesh.position, targetPos, !!(enemy.isAir || (fireTarget && fireTarget.isAir))) : Infinity;
             let canHitTarget = fireTarget ? ((typeof canUnitTarget === 'function') ? canUnitTarget(enemy, fireTarget) : !(enemy.type === 'tomahawk' && fireTarget.isAir)) : false;
+            const needsSpotter = effectiveScanRange > (enemy.visionRange || effectiveScanRange);
+            let targetSpotted = !needsSpotter || !targetPos || (typeof isTargetSpottedForUnit !== 'function') || isTargetSpottedForUnit(enemy, targetPos, targetRadius);
 
             // Fire-on-the-move auto-scan across ALL hostile units & structures (player AND hostile AI teams!)
-            if (!fireTarget || !targetPos || distToTarget > (effectiveScanRange + targetRadius) || distToTarget < minRange || !canHitTarget) {
+            if (!fireTarget || !targetPos || distToTarget > (effectiveScanRange + targetRadius) || distToTarget < minRange || !canHitTarget || !targetSpotted) {
                 if ((buildingTick + eIdx) % 3 === 0 || enemy.attackCooldown === 0) {
                     let bestOpp = null;
                     let bestDist = Infinity;
@@ -245,12 +247,13 @@ function processEnemyCombat() {
                         targetRadius = fireTarget.radius || 0;
                         distToTarget = bestDist;
                         canHitTarget = true;
+                        targetSpotted = true;
                         if (!enemy.combatTarget) enemy.combatTarget = bestOpp;
                     }
                 }
             }
 
-            if (fireTarget && targetPos && distToTarget <= (effectiveScanRange + targetRadius) && distToTarget >= minRange && canHitTarget) {
+            if (fireTarget && targetPos && distToTarget <= (effectiveScanRange + targetRadius) && distToTarget >= minRange && canHitTarget && targetSpotted) {
                 // Official C&C Generals AssaultTransportAIUpdate: China Troop Crawler automatically unloads its Red Guard squad upon entering combat!
                 if (enemy.type === 'crawler' && enemy.garrisoned && enemy.garrisoned.length > 0 && typeof evacuateGarrisonedUnits === 'function') {
                     const deployed = enemy.garrisoned.slice();

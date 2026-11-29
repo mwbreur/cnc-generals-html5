@@ -4522,6 +4522,9 @@ function attachVehicleDrone(vehicle, droneType, silent = false) {
     if (!vehicle._baseScanRange) {
         vehicle._baseScanRange = vehicle.scanRange || 25;
     }
+    if (!vehicle._baseVisionRange) {
+        vehicle._baseVisionRange = vehicle.visionRange || vehicle.scanRange || 30;
+    }
     if (vehicle.drone && vehicle.drone.mesh) {
         if (typeof disposeSceneNodeSafe === 'function') disposeSceneNodeSafe(vehicle.drone.mesh);
         else scene.remove(vehicle.drone.mesh);
@@ -4541,12 +4544,12 @@ function attachVehicleDrone(vehicle, droneType, silent = false) {
         repairCooldown: 0
     };
 
-    // Scout drone boosts vision (+50% sight/scan range & stealth detection)
+    // Retail INIZH.big: Scout Drone boosts vision/shroud-clearing (+50%) & stealth detection only (never weapon scanRange)
     if (droneType === 'scout') {
-        vehicle.scanRange = Math.round(vehicle._baseScanRange * 1.5);
+        vehicle.visionRange = Math.round(vehicle._baseVisionRange * 1.5);
         vehicle.detectsStealth = true;
     } else {
-        vehicle.scanRange = vehicle._baseScanRange;
+        vehicle.visionRange = vehicle._baseVisionRange;
         vehicle.detectsStealth = false;
     }
 

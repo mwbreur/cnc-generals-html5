@@ -690,7 +690,7 @@ function animate() {
 
             // Scout Drone Function: +50% Sight/Scan Range & Active Stealth/Mine Detection within 32 units
             unit.detectsStealth = true;
-            if (unit._baseScanRange) unit.scanRange = Math.round(unit._baseScanRange * 1.5);
+            if (unit._baseVisionRange) unit.visionRange = Math.round(unit._baseVisionRange * 1.5);
             if (drone.timer % 20 === 0) {
                 const detectR2 = 32.0 * 32.0;
                 const uX = unit.mesh.position.x, uZ = unit.mesh.position.z;
