@@ -441,9 +441,10 @@ function evaluateOfficialVictoryConditions() {
 
     // 1. Per-AI commander elimination: if an AI commander loses its last structure (incl. GLA Holes),
     //    mark it defeated and self-destruct its remaining stray units (retail Generals behavior).
-    if (typeof aiCommanders !== 'undefined' && Array.isArray(aiCommanders)) {
-        for (let ci = 0; ci < aiCommanders.length; ci++) {
-            const cmd = aiCommanders[ci];
+    if (typeof aiCommanders !== 'undefined' && aiCommanders && typeof aiCommanders === 'object') {
+        const commanders = Object.values(aiCommanders);
+        for (let ci = 0; ci < commanders.length; ci++) {
+            const cmd = commanders[ci];
             if (!cmd || cmd.defeated) continue;
             let cmdHasStruct = false;
             for (let li = 0; li < 2 && !cmdHasStruct; li++) {

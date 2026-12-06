@@ -2100,6 +2100,72 @@ console.log("✓ Verified distance-attenuated 3D audio, Missile Defender fire so
             if (bIdx !== -1) structures.splice(bIdx, 1);
             if (typeof markPathfindGridDirty === 'function') markPathfindGridDirty();
 
+            // Issue #76: commander storage is keyed by owner ID, not an array.
+            // Keep a second AI alive so this test isolates per-commander elimination
+            // from the match-level "all hostile structures destroyed" victory path.
+            {
+                const savedCommanders = aiCommanders;
+                const savedMatchState = isMatchActive;
+                const savedSpawnedState = hasSpawnedInitialEnemyBase;
+                const savedUnits = units.slice();
+                const savedEnemyUnits = enemyUnits.slice();
+                const savedStructures = structures.slice();
+                const savedEnemyStructures = enemyStructures.slice();
+                try {
+                    units.length = 0;
+                    enemyUnits.length = 0;
+                    structures.length = 0;
+                    enemyStructures.length = 0;
+
+                    structures.push({
+                        type: 'commandCenter', health: 2000, teamId: playerTeamId, ownerId: 'player'
+                    });
+                    enemyStructures.push({
+                        type: 'commandCenter', health: 2000, teamId: 3, ownerId: 'ai_2'
+                    });
+
+                    const defeatedUnit = {
+                        type: 'tank', health: 400, teamId: 2, ownerId: 'ai_1',
+                        mesh: { position: new THREE.Vector3(10, 0, 10), visible: false }
+                    };
+                    const survivingUnit = {
+                        type: 'tank', health: 400, teamId: 3, ownerId: 'ai_2',
+                        mesh: { position: new THREE.Vector3(20, 0, 20), visible: false }
+                    };
+                    enemyUnits.push(defeatedUnit, survivingUnit);
+
+                    aiCommanders = {
+                        ai_1: { ownerId: 'ai_1', teamId: 2, faction: 'china', name: 'China Commander' },
+                        ai_2: { ownerId: 'ai_2', teamId: 3, faction: 'gla', name: 'GLA Commander' }
+                    };
+                    isMatchActive = true;
+                    hasSpawnedInitialEnemyBase = true;
+
+                    evaluateOfficialVictoryConditions();
+
+                    if (!aiCommanders.ai_1.defeated) {
+                        throw new Error('Issue #76: Object-backed commander with no structures was not marked defeated!');
+                    }
+                    if (defeatedUnit.health !== 0) {
+                        throw new Error('Issue #76: Remaining units belonging to the eliminated commander were not removed!');
+                    }
+                    if (aiCommanders.ai_2.defeated || survivingUnit.health <= 0) {
+                        throw new Error('Issue #76: A different commander with a surviving structure/unit was incorrectly eliminated!');
+                    }
+                    if (!isMatchActive) {
+                        throw new Error('Issue #76: Eliminating one commander incorrectly ended the entire match!');
+                    }
+                } finally {
+                    units.length = 0; units.push(...savedUnits);
+                    enemyUnits.length = 0; enemyUnits.push(...savedEnemyUnits);
+                    structures.length = 0; structures.push(...savedStructures);
+                    enemyStructures.length = 0; enemyStructures.push(...savedEnemyStructures);
+                    aiCommanders = savedCommanders;
+                    isMatchActive = savedMatchState;
+                    hasSpawnedInitialEnemyBase = savedSpawnedState;
+                }
+            }
+
             // Official Victory Conditions (VICTORY_NOBUILDINGS):
             // 1) A living GLA Hole keeps the enemy alive; 2) Once all enemy structures fall, Victory triggers even with stray enemy tanks alive
             const savedMatch = isMatchActive;
