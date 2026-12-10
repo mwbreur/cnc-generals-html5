@@ -275,6 +275,7 @@ window.stampStructureOnPathfindGrid = stampStructureOnPathfindGrid;
 // Per-frame A* pathfinding budget queue (prevents frame spikes when 40+ units receive group move/attack orders)
 const _pathfindBudgetQueue = [];
 const _pathfindBudgetSet = new Map();
+let _pathfindBudgetHead = 0;
 const MAX_ASTAR_PER_FRAME = 6;
 
 function enqueueNavigationPath(unit, goalPos, options = {}) {
@@ -296,8 +297,8 @@ function enqueueNavigationPath(unit, goalPos, options = {}) {
         if (_pathfindBudgetSet.has(unit)) {
             const stale = _pathfindBudgetSet.get(unit);
             _pathfindBudgetSet.delete(unit);
-            const qIdx = _pathfindBudgetQueue.indexOf(stale);
-            if (qIdx !== -1) _pathfindBudgetQueue.splice(qIdx, 1);
+            // Keep a tombstone; the queue reader skips it without shifting later jobs.
+            stale.cancelled = true;
         }
         return;
     }
@@ -316,8 +317,11 @@ window.enqueueNavigationPath = enqueueNavigationPath;
 
 function processPathfindBudgetQueue(maxSolves = MAX_ASTAR_PER_FRAME) {
     let solved = 0;
-    while (solved < maxSolves && _pathfindBudgetQueue.length > 0) {
-        const job = _pathfindBudgetQueue.shift();
+    while (solved < maxSolves && _pathfindBudgetHead < _pathfindBudgetQueue.length) {
+        const job = _pathfindBudgetQueue[_pathfindBudgetHead++];
+        // A newer order or a clear direct route may have cancelled this queued job.
+        // Identity comparison also protects a newer job for the same unit.
+        if (!job || job.cancelled || _pathfindBudgetSet.get(job.unit) !== job) continue;
         _pathfindBudgetSet.delete(job.unit);
         const u = job.unit;
         if (!u || u.health <= 0 || !u.mesh || u.garrisonedIn || u.isAir) continue;
@@ -338,6 +342,16 @@ function processPathfindBudgetQueue(maxSolves = MAX_ASTAR_PER_FRAME) {
             u._pathBlockedAt = (typeof buildingTick !== 'undefined' && buildingTick > 0) ? buildingTick : Date.now();
         }
         solved++;
+    }
+
+    // Reset an exhausted queue, or compact occasionally after most entries have
+    // been consumed. Dequeue stays O(1) and old jobs are not retained indefinitely.
+    if (_pathfindBudgetHead >= _pathfindBudgetQueue.length) {
+        _pathfindBudgetQueue.length = 0;
+        _pathfindBudgetHead = 0;
+    } else if (_pathfindBudgetHead > 64 && _pathfindBudgetHead * 2 >= _pathfindBudgetQueue.length) {
+        _pathfindBudgetQueue.splice(0, _pathfindBudgetHead);
+        _pathfindBudgetHead = 0;
     }
     return solved;
 }
