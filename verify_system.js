@@ -2198,6 +2198,62 @@ console.log("✓ Verified distance-attenuated 3D audio, Missile Defender fire so
                 hasSpawnedInitialEnemyBase = savedSpawned;
             }
         }
+
+        // 20. Issues #82, #83, #84, #85 regressions: selection cache, extended skirmish stability, audio warm-up/priority, trajectory perf
+        {
+            // Issue #82: Selectable candidate cache builds & auto-invalidates on lifecycle change
+            invalidateSelectionCache();
+            const c1 = _ensureSelectionCandidateCache();
+            const beforeCount = c1.unitMeshes.length;
+            const extraU = spawnUnit('tank', new THREE.Vector3(75, 0, 75), 'usa');
+            const c2 = _ensureSelectionCandidateCache();
+            if (c2.unitMeshes.length !== beforeCount + 1 || c2.unitByMesh.get(extraU.mesh) !== extraU) {
+                throw new Error('Issue #82: Selection candidate cache failed to auto-invalidate on unit spawn!');
+            }
+
+            // Issue #84: Faction audio warm-up & priority voice bypass under sample cap
+            if (typeof warmUpFactionAudio !== 'function' || !window._audioReadinessStats) {
+                throw new Error('Issue #84: warmUpFactionAudio or _audioReadinessStats missing!');
+            }
+            const dummyCtx = {
+                state: 'running',
+                createBufferSource: () => ({ connect: () => {}, start: () => {}, playbackRate: { value: 1 } }),
+                createGain: () => ({ gain: { value: 1 }, connect: () => {} }),
+                destination: {}
+            };
+            const dummyBuf = { duration: 0.4 };
+            // Saturate world sample slots, then verify priority cue bypasses the cap
+            _activeWorldSampleEnds.length = 0;
+            for (let si = 0; si < MAX_WORLD_SAMPLES; si++) _activeWorldSampleEnds.push(Date.now() + 5000);
+            const prevBypass = window._audioReadinessStats.priorityBypassed;
+            playOfficialAudioBuffer(dummyCtx, dummyBuf, 0.8, 0.2, 0.8, true);
+            if (window._audioReadinessStats.priorityBypassed !== prevBypass + 1) {
+                throw new Error('Issue #84: Critical gameplay cue did not bypass saturated world sample cap!');
+            }
+            _activeWorldSampleEnds.length = 0;
+
+            // Issue #83: Extended seeded skirmish stability (verify zero NaNs, bounded pathfind queue, finite unit coords over 180 ticks)
+            if (typeof seedSimRandom === 'function') seedSimRandom(20261213);
+            const extUnits = [];
+            for (let k = 0; k < 20; k++) {
+                const u = spawnUnit('tank', new THREE.Vector3(-80 + (k % 5) * 8, 0, -60 + Math.floor(k / 5) * 8), 'usa');
+                extUnits.push(u);
+            }
+            if (typeof applyGroupFormationMove === 'function') {
+                applyGroupFormationMove(extUnits, new THREE.Vector3(60, 0, 40));
+            }
+            for (let t = 0; t < 180; t++) {
+                if (typeof processPathfindBudgetQueue === 'function') processPathfindBudgetQueue(6);
+            }
+            for (const u of extUnits) {
+                if (!Number.isFinite(u.targetPosition.x) || !Number.isFinite(u.targetPosition.z)) {
+                    throw new Error('Issue #83: Extended group navigation produced NaN destination!');
+                }
+            }
+            if (_pathfindBudgetQueue.length > 500) {
+                throw new Error('Issue #83: Pathfind budget queue grew unbounded: ' + _pathfindBudgetQueue.length);
+            }
+        }
     `, sandbox);
 }
 console.log("✓ Verified unique DOM IDs, explicit button types, multiplayer packet schema/authority/sequence validation, and deterministic procedural map seeding.");

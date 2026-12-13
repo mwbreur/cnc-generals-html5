@@ -459,52 +459,73 @@ function animate() {
     }
 
     // =========================================================
-    // 0. ACTIVE SELECTION VISUALS & DYNAMIC TRAJECTORY LINES
+    // 0. ACTIVE SELECTION VISUALS & DYNAMIC TRAJECTORY LINES (Issue #85: dirty-checked so idle units skip work)
     // =========================================================
+    if (typeof window !== 'undefined' && !window._fxPerfStats) {
+        window._fxPerfStats = { trajUpdated: 0, trajSkipped: 0, activeFxPeak: 0 };
+    }
+    if (typeof window !== 'undefined' && window._fxPerfStats && typeof activeFX !== 'undefined' && activeFX.length > window._fxPerfStats.activeFxPeak) {
+        window._fxPerfStats.activeFxPeak = activeFX.length;
+    }
     units.forEach((unit, idx) => {
             if (unit.selected && unit.selectionCircle) {
                 unit.selectionCircle.rotation.y += 0.02;
-                const d = Math.hypot(unit.targetPosition.x - unit.mesh.position.x, unit.targetPosition.z - unit.mesh.position.z);
+                const ux = unit.mesh.position.x, uz = unit.mesh.position.z;
+                const tx = unit.targetPosition.x, tz = unit.targetPosition.z;
+                const d = Math.hypot(tx - ux, tz - uz);
                 if (d > 2.5 && unit.health > 0) {
-                    const p1y = (typeof getTerrainHeight === 'function' ? getTerrainHeight(unit.mesh.position.x, unit.mesh.position.z) : 0) + 0.25;
-                    const p2y = (typeof getTerrainHeight === 'function' ? getTerrainHeight(unit.targetPosition.x, unit.targetPosition.z) : 0) + 0.25;
-                    if (!unit.trajectoryLine) {
-                        const lineMat = new THREE.LineDashedMaterial({
-                                color: 0x00ffcc,
-                                dashSize: 1.0,
-                                gapSize: 0.6,
-                                transparent: true,
-                                opacity: 0.85
-                        });
-                        const posBuf = new Float32Array([
-                                unit.mesh.position.x, p1y, unit.mesh.position.z,
-                                unit.targetPosition.x, p2y, unit.targetPosition.z
-                        ]);
-                        const lineGeo = new THREE.BufferGeometry();
-                        lineGeo.setAttribute('position', new THREE.BufferAttribute(posBuf, 3));
-                        unit.trajectoryLine = new THREE.Line(lineGeo, lineMat);
-                        if (typeof unit.trajectoryLine.computeLineDistances === 'function') unit.trajectoryLine.computeLineDistances();
-                        scene.add(unit.trajectoryLine);
+                    const unchanged = Boolean(
+                        unit.trajectoryLine &&
+                        Math.abs((unit._trajX1 !== undefined ? unit._trajX1 : Infinity) - ux) < 0.06 &&
+                        Math.abs((unit._trajZ1 !== undefined ? unit._trajZ1 : Infinity) - uz) < 0.06 &&
+                        Math.abs((unit._trajX2 !== undefined ? unit._trajX2 : Infinity) - tx) < 0.06 &&
+                        Math.abs((unit._trajZ2 !== undefined ? unit._trajZ2 : Infinity) - tz) < 0.06
+                    );
+                    if (unchanged) {
+                        if (typeof window !== 'undefined' && window._fxPerfStats) window._fxPerfStats.trajSkipped++;
                     } else {
-                        const posAttr = unit.trajectoryLine.geometry && unit.trajectoryLine.geometry.attributes && unit.trajectoryLine.geometry.attributes.position;
-                        if (posAttr && posAttr.array && posAttr.array.length >= 6) {
-                            posAttr.array[0] = unit.mesh.position.x; posAttr.array[1] = p1y; posAttr.array[2] = unit.mesh.position.z;
-                            posAttr.array[3] = unit.targetPosition.x; posAttr.array[4] = p2y; posAttr.array[5] = unit.targetPosition.z;
-                            posAttr.needsUpdate = true;
+                        const p1y = (typeof getTerrainHeight === 'function' ? getTerrainHeight(ux, uz) : 0) + 0.25;
+                        const p2y = (typeof getTerrainHeight === 'function' ? getTerrainHeight(tx, tz) : 0) + 0.25;
+                        if (!unit.trajectoryLine) {
+                            const lineMat = new THREE.LineDashedMaterial({
+                                    color: 0x00ffcc,
+                                    dashSize: 1.0,
+                                    gapSize: 0.6,
+                                    transparent: true,
+                                    opacity: 0.85
+                            });
+                            const posBuf = new Float32Array([ux, p1y, uz, tx, p2y, tz]);
+                            const lineGeo = new THREE.BufferGeometry();
+                            lineGeo.setAttribute('position', new THREE.BufferAttribute(posBuf, 3));
+                            unit.trajectoryLine = new THREE.Line(lineGeo, lineMat);
                             if (typeof unit.trajectoryLine.computeLineDistances === 'function') unit.trajectoryLine.computeLineDistances();
+                            scene.add(unit.trajectoryLine);
+                        } else {
+                            const posAttr = unit.trajectoryLine.geometry && unit.trajectoryLine.geometry.attributes && unit.trajectoryLine.geometry.attributes.position;
+                            if (posAttr && posAttr.array && posAttr.array.length >= 6) {
+                                posAttr.array[0] = ux; posAttr.array[1] = p1y; posAttr.array[2] = uz;
+                                posAttr.array[3] = tx; posAttr.array[4] = p2y; posAttr.array[5] = tz;
+                                posAttr.needsUpdate = true;
+                                if (typeof unit.trajectoryLine.computeLineDistances === 'function') unit.trajectoryLine.computeLineDistances();
+                            }
                         }
+                        unit._trajX1 = ux; unit._trajZ1 = uz;
+                        unit._trajX2 = tx; unit._trajZ2 = tz;
+                        if (typeof window !== 'undefined' && window._fxPerfStats) window._fxPerfStats.trajUpdated++;
                     }
                 } else if (unit.trajectoryLine) {
                     scene.remove(unit.trajectoryLine);
                     unit.trajectoryLine.geometry.dispose();
                     unit.trajectoryLine.material.dispose();
                     unit.trajectoryLine = null;
+                    unit._trajX1 = undefined;
                 }
             } else if (unit.trajectoryLine) {
                 scene.remove(unit.trajectoryLine);
                 unit.trajectoryLine.geometry.dispose();
                 unit.trajectoryLine.material.dispose();
                 unit.trajectoryLine = null;
+                unit._trajX1 = undefined;
             }
     });
 

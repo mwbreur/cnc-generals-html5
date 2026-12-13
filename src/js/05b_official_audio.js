@@ -37,9 +37,79 @@ function loadOfficialAudioGroup(group) {
     return window.OFFICIAL_AUDIO_LOADS[group];
 }
 
+// Issue #84: Non-blocking faction audio warm-up + critical cue prioritization stats
+let _audioWarmUpToken = 0;
+if (typeof window !== 'undefined' && !window._audioReadinessStats) {
+    window._audioReadinessStats = { warmedKeys: 0, fallbackCount: 0, priorityBypassed: 0, activeFaction: null };
+}
+
+function warmUpFactionAudio(faction = null) {
+    const playerFaction = (faction || (typeof selectedFaction !== 'undefined' ? selectedFaction : 'usa') || 'usa').toLowerCase();
+    const fac = ['usa', 'china', 'gla'].includes(playerFaction) ? playerFaction : 'usa';
+    const token = ++_audioWarmUpToken;
+    if (typeof window !== 'undefined' && window._audioReadinessStats) {
+        window._audioReadinessStats.activeFaction = fac;
+    }
+    const ctx = (typeof getAudioContext === 'function') ? getAudioContext() : null;
+    if (!ctx || typeof ctx.decodeAudioData !== 'function') return Promise.resolve(0);
+
+    const priorityPrefixes = [
+        'sfx_gui_', 'sfx_eva_', 'sfx_expl_', 'sfx_tank_', 'sfx_missile_', 'sfx_rifle_',
+        'voice_eva_', `voice_${fac}_dozer_`, `voice_${fac}_worker_`, `voice_${fac}_`, 'voice_dozer_'
+    ];
+    const allKeys = Object.keys(window.OFFICIAL_AUDIO_DATA || {});
+    const queue = [];
+    for (let i = 0; i < allKeys.length && queue.length < 40; i++) {
+        const k = allKeys[i];
+        if (window.OFFICIAL_AUDIO_CACHE[k]) continue;
+        if (priorityPrefixes.some(p => k.startsWith(p))) queue.push(k);
+    }
+    if (queue.length === 0) return Promise.resolve(0);
+
+    return new Promise(resolve => {
+        let idx = 0, warmed = 0;
+        const step = () => {
+            if (token !== _audioWarmUpToken) { resolve(warmed); return; }
+            const batchEnd = Math.min(idx + 4, queue.length);
+            const pending = [];
+            for (; idx < batchEnd; idx++) {
+                const k = queue[idx];
+                const data = window.OFFICIAL_AUDIO_DATA[k];
+                if (!data || window.OFFICIAL_AUDIO_CACHE[k]) continue;
+                const p = decodeOfficialAudioData(ctx, data).then(buf => {
+                    window.OFFICIAL_AUDIO_CACHE[k] = buf || 'fallback';
+                    if (buf) {
+                        warmed++;
+                        if (window._audioReadinessStats) window._audioReadinessStats.warmedKeys++;
+                    }
+                    return buf;
+                }).catch(() => {
+                    window.OFFICIAL_AUDIO_CACHE[k] = 'fallback';
+                    return null;
+                });
+                window.OFFICIAL_AUDIO_CACHE[k] = p;
+                pending.push(p);
+            }
+            Promise.all(pending).then(() => {
+                if (idx < queue.length && token === _audioWarmUpToken) {
+                    setTimeout(step, 16);
+                } else {
+                    resolve(warmed);
+                }
+            });
+        };
+        setTimeout(step, 0);
+    });
+}
+window.warmUpFactionAudio = warmUpFactionAudio;
+
 function preloadSkirmishAudio(faction = null) {
     const playerFaction = (faction || (typeof selectedFaction !== 'undefined' ? selectedFaction : 'usa') || 'usa').toLowerCase();
-    return Promise.all([loadOfficialAudioGroup('global'), loadOfficialAudioGroup(['usa','china','gla'].includes(playerFaction) ? playerFaction : 'usa')]);
+    const fac = ['usa', 'china', 'gla'].includes(playerFaction) ? playerFaction : 'usa';
+    return Promise.all([loadOfficialAudioGroup('global'), loadOfficialAudioGroup(fac)]).then(res => {
+        warmUpFactionAudio(fac).catch(() => {});
+        return res;
+    });
 }
 
 // SAGE AudioSettings.ini SampleCount3D = 25: cap simultaneous world (3D) samples using wall-clock expiration
@@ -53,7 +123,7 @@ const _liveGainNodes = [];
 if (typeof window !== 'undefined') window._liveOfficialGainNodes = _liveGainNodes;
 const _lastWorldSoundTime = {};
 
-function playOfficialAudioBuffer(ctx, buffer, volume, pan = null, baseUnscaledVol = null) {
+function playOfficialAudioBuffer(ctx, buffer, volume, pan = null, baseUnscaledVol = null, isPriority = false) {
     if (!ctx || !buffer) return false;
     const isWorld = (typeof pan === 'number' && Number.isFinite(pan));
     const nowMs = Date.now();
@@ -61,7 +131,10 @@ function playOfficialAudioBuffer(ctx, buffer, volume, pan = null, baseUnscaledVo
         while (_activeWorldSampleEnds.length > 0 && _activeWorldSampleEnds[0] <= nowMs) {
             _activeWorldSampleEnds.shift();
         }
-        if (_activeWorldSampleEnds.length >= MAX_WORLD_SAMPLES) return true;
+        if (_activeWorldSampleEnds.length >= MAX_WORLD_SAMPLES) {
+            if (!isPriority) return true;
+            if (typeof window !== 'undefined' && window._audioReadinessStats) window._audioReadinessStats.priorityBypassed++;
+        }
     }
     try {
         if (ctx.state === 'suspended' && ctx.resume) ctx.resume().catch(() => {});
@@ -310,6 +383,7 @@ function playOfficialSound(soundKey, volume = 0.85, faction = null, pan = null, 
         if (_lastWorldSoundTime[soundKey] && (nowMs - _lastWorldSoundTime[soundKey]) < 45) return true;
         _lastWorldSoundTime[soundKey] = nowMs;
     }
+    const isPriorityCue = soundKey.startsWith('voice_') || soundKey.startsWith('sfx_gui_') || soundKey.startsWith('sfx_eva_') || soundKey.startsWith('sfx_superweapon_');
     const play = () => {
         try {
         const data = window.OFFICIAL_AUDIO_DATA && window.OFFICIAL_AUDIO_DATA[soundKey];
@@ -321,18 +395,18 @@ function playOfficialSound(soundKey, volume = 0.85, faction = null, pan = null, 
                 return playOfficialAudioElementFallback(data, baseUnscaled);
             }
             if (cached && cached.duration !== undefined) {
-                return playOfficialAudioBuffer(ctx, cached, clampedVol, pan, baseUnscaled);
+                return playOfficialAudioBuffer(ctx, cached, clampedVol, pan, baseUnscaled, isPriorityCue);
             }
             if (cached && typeof cached.then === 'function') {
                 cached.then(buf => {
-                    if (buf) playOfficialAudioBuffer(ctx, buf, clampedVol, pan, baseUnscaled);
+                    if (buf) playOfficialAudioBuffer(ctx, buf, clampedVol, pan, baseUnscaled, isPriorityCue);
                     else playOfficialAudioElementFallback(data, baseUnscaled);
                 });
                 return true;
             }
             const decodePromise = decodeOfficialAudioData(ctx, data).then(buf => {
                 window.OFFICIAL_AUDIO_CACHE[soundKey] = buf;
-                playOfficialAudioBuffer(ctx, buf, clampedVol, pan, baseUnscaled);
+                playOfficialAudioBuffer(ctx, buf, clampedVol, pan, baseUnscaled, isPriorityCue);
                 return buf;
             }).catch(() => {
                 window.OFFICIAL_AUDIO_CACHE[soundKey] = 'fallback';
@@ -349,6 +423,7 @@ function playOfficialSound(soundKey, volume = 0.85, faction = null, pan = null, 
         }
     };
     if (window.OFFICIAL_AUDIO_DATA && window.OFFICIAL_AUDIO_DATA[soundKey]) return play();
+    if (typeof window !== 'undefined' && window._audioReadinessStats) window._audioReadinessStats.fallbackCount++;
     // Kick off lazy group load for subsequent plays, but return false now so caller plays synth fallback instead of silence
     loadOfficialAudioGroup(getOfficialAudioGroup(soundKey, faction)).catch(() => {});
     return false;
