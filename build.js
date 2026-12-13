@@ -50,8 +50,10 @@ const genFiles = fs.existsSync(genDir)
     ? fs.readdirSync(genDir).filter(f => f.endsWith('.js')).sort()
     : [];
 const dataOutDir = path.join(__dirname, 'assets', 'data');
-fs.rmSync(dataOutDir, { recursive: true, force: true });
-fs.mkdirSync(dataOutDir, { recursive: true });
+const dataStageDir = path.join(__dirname, 'assets', '.data-build-staging');
+const dataBackupDir = path.join(__dirname, 'assets', '.data-build-backup');
+const htmlStagePath = pagesOutput + '.tmp';
+const generatedData = new Map();
 
 console.log(`Assembling ${jsFiles.length} handwritten JS modules + ${genFiles.length} generated data bundles:`);
 let assembledJS = '';
@@ -61,7 +63,7 @@ genFiles.forEach(file => {
     const filePath = path.join(genDir, file);
     const content = fs.readFileSync(filePath, 'utf8');
     fullSyntaxCheckJS += `\n// --- GENERATED DATA: ${file} ---\n` + content + '\n';
-    fs.writeFileSync(path.join(dataOutDir, file), content, 'utf8');
+    generatedData.set(file, content);
     const hash = crypto.createHash('sha256').update(content).digest('hex').slice(0, 8);
     externalTags.push(`<script src="assets/data/${file}?v=${hash}"></script>`);
     console.log(`  ~ ${file} (${(content.length / 1024).toFixed(1)} KB -> cached assets/data/${file}?v=${hash})`);
@@ -106,20 +108,43 @@ try {
     process.exit(1);
 }
 
-// 5. Write the GitHub Pages output and verify generated assets/data directory integrity
-fs.writeFileSync(pagesOutput, webHtml, 'utf8');
-const actualDataFiles = fs.readdirSync(dataOutDir).sort();
+// 5. Validate generated data in memory before touching the previous working build.
+const actualDataFiles = Array.from(generatedData.keys()).sort();
 const expectedDataFiles = Array.from(EXTERNAL_DATA_FILES).sort();
 if (actualDataFiles.length !== expectedDataFiles.length || actualDataFiles.some((f, i) => f !== expectedDataFiles[i])) {
-    console.error(`✗ Build FAILED: unexpected files in assets/data: ${JSON.stringify(actualDataFiles)}`);
-    process.exit(1);
+    throw new Error(`Build FAILED: unexpected generated bundle list: ${JSON.stringify(actualDataFiles)}`);
 }
 for (const df of actualDataFiles) {
-    const sz = fs.statSync(path.join(dataOutDir, df)).size;
-    if (sz < 1024) {
-        console.error(`✗ Build FAILED: generated assets/data/${df} is unexpectedly small (${sz} bytes)`);
-        process.exit(1);
+    const sz = Buffer.byteLength(generatedData.get(df), 'utf8');
+    if (sz < 1024) throw new Error(`Build FAILED: generated assets/data/${df} is unexpectedly small (${sz} bytes)`);
+}
+
+// Stage and verify all outputs before replacing the previous working build.
+fs.rmSync(dataStageDir, { recursive: true, force: true });
+fs.rmSync(dataBackupDir, { recursive: true, force: true });
+fs.mkdirSync(dataStageDir, { recursive: true });
+try {
+    for (const df of actualDataFiles) fs.writeFileSync(path.join(dataStageDir, df), generatedData.get(df), 'utf8');
+    const stagedFiles = fs.readdirSync(dataStageDir).sort();
+    if (stagedFiles.length !== expectedDataFiles.length || stagedFiles.some((f, i) => f !== expectedDataFiles[i])) {
+        throw new Error(`Staged asset verification failed: ${JSON.stringify(stagedFiles)}`);
     }
+    fs.writeFileSync(htmlStagePath, webHtml, 'utf8');
+    const hadPreviousData = fs.existsSync(dataOutDir);
+    if (hadPreviousData) fs.renameSync(dataOutDir, dataBackupDir);
+    try {
+        fs.renameSync(dataStageDir, dataOutDir);
+        fs.renameSync(htmlStagePath, pagesOutput);
+        fs.rmSync(dataBackupDir, { recursive: true, force: true });
+    } catch (commitError) {
+        fs.rmSync(dataOutDir, { recursive: true, force: true });
+        if (hadPreviousData && fs.existsSync(dataBackupDir)) fs.renameSync(dataBackupDir, dataOutDir);
+        throw commitError;
+    }
+} catch (error) {
+    fs.rmSync(dataStageDir, { recursive: true, force: true });
+    fs.rmSync(htmlStagePath, { force: true });
+    throw error;
 }
 const duration = Date.now() - startTime;
 const webSizeKB = (webHtml.length / 1024).toFixed(1);
