@@ -1051,9 +1051,9 @@ function issueMoveCommand(e) {
     }
 }
 
-// Issue #82: Cached selectable candidate lists + ray-sphere pre-filter + opt-in click profiling
+// Issue #82 & #86: Reusable selectable candidate lists (live-validated against in-place eligibility changes) + ray-sphere pre-filter + opt-in click profiling
 const _selCache = {
-    sig: '',
+    version: 0,
     unitMeshes: [],
     unitByMesh: new WeakMap(),
     structMeshes: [],
@@ -1064,22 +1064,23 @@ const _selCache = {
 if (typeof window !== 'undefined' && !window._selectionPerfStats) {
     window._selectionPerfStats = { clicks: 0, lastMs: 0, maxMs: 0, totalCandidates: 0, filteredCandidates: 0 };
 }
-function invalidateSelectionCache() { _selCache.sig = ''; }
+function invalidateSelectionCache() { _selCache.version++; }
 window.invalidateSelectionCache = invalidateSelectionCache;
+function _isUnitSelectable(u) {
+    return Boolean(u && !u.garrisonedIn && u.health > 0 && u.mesh && u.mesh.visible !== false);
+}
+function _isStructureSelectable(s) {
+    return Boolean(s && s.health > 0 && s.mesh && s.mesh.visible !== false);
+}
 function _ensureSelectionCandidateCache() {
     const uLen = typeof units !== 'undefined' ? units.length : 0;
     const sLen = typeof structures !== 'undefined' ? structures.length : 0;
     const eLen = typeof enemyStructures !== 'undefined' ? enemyStructures.length : 0;
     const pLen = typeof supplyPoints !== 'undefined' ? supplyPoints.length : 0;
-    const uLast = uLen > 0 ? units[uLen - 1] : null;
-    const sLast = sLen > 0 ? structures[sLen - 1] : null;
-    const sig = uLen + ':' + sLen + ':' + eLen + ':' + pLen + ':' + (uLast ? (uLast.netId || uLast.type) : '') + ':' + (sLast ? (sLast.netId || sLast.type) : '');
-    if (_selCache.sig === sig) return _selCache;
-    _selCache.sig = sig;
     _selCache.unitMeshes.length = 0;
     for (let i = 0; i < uLen; i++) {
         const u = units[i];
-        if (u && !u.garrisonedIn && u.mesh && u.health > 0) {
+        if (_isUnitSelectable(u)) {
             _selCache.unitMeshes.push(u.mesh);
             _selCache.unitByMesh.set(u.mesh, u);
         }
@@ -1087,14 +1088,14 @@ function _ensureSelectionCandidateCache() {
     _selCache.structMeshes.length = 0;
     for (let i = 0; i < sLen; i++) {
         const s = structures[i];
-        if (s && s.mesh && s.health > 0) {
+        if (_isStructureSelectable(s)) {
             _selCache.structMeshes.push(s.mesh);
             _selCache.structByMesh.set(s.mesh, s);
         }
     }
     for (let i = 0; i < eLen; i++) {
         const s = enemyStructures[i];
-        if (s && s.mesh && s.health > 0) {
+        if (_isStructureSelectable(s)) {
             _selCache.structMeshes.push(s.mesh);
             _selCache.structByMesh.set(s.mesh, s);
         }
@@ -1102,7 +1103,7 @@ function _ensureSelectionCandidateCache() {
     _selCache.supplyMeshes.length = 0;
     for (let i = 0; i < pLen; i++) {
         const sp = supplyPoints[i];
-        if (sp && sp.mesh) {
+        if (sp && sp.mesh && sp.mesh.visible !== false) {
             _selCache.supplyMeshes.push(sp.mesh);
             _selCache.supplyByMesh.set(sp.mesh, sp);
         }
@@ -1191,10 +1192,14 @@ function evaluateClickSelection(e) {
     _recordSelPerf(selCache.unitMeshes.length, unitMeshes.length);
     const unitHits = unitMeshes.length ? raycaster.intersectObjects(unitMeshes, true) : [];
     if (unitHits.length > 0) {
-        let hit = unitHits[0].object;
-        while (hit.parent && hit.parent !== scene) hit = hit.parent;
-        const unit = selCache.unitByMesh.get(hit) || units.find(candidate => candidate.mesh === hit);
-        if (unit && !unit.garrisonedIn) {
+        let unit = null;
+        for (let hi = 0; hi < unitHits.length; hi++) {
+            let hit = unitHits[hi].object;
+            while (hit.parent && hit.parent !== scene) hit = hit.parent;
+            const cand = selCache.unitByMesh.get(hit) || units.find(candidate => candidate.mesh === hit);
+            if (_isUnitSelectable(cand)) { unit = cand; break; }
+        }
+        if (unit) {
             if (!e.shiftKey && unit.selected && selectionBefore.length === 1 && selectedStructure == null && selectedSupplyPoint == null) return;
             if (e.shiftKey) {
                 // Shift + Click: Add or remove from current selection (Official rule)
@@ -1253,9 +1258,13 @@ function evaluateClickSelection(e) {
     const structureMeshes = _prefilterMeshesNearRay(selCache.structMeshes, selCache.structByMesh, 8.0);
     const structureHits = structureMeshes.length ? raycaster.intersectObjects(structureMeshes, true) : [];
     if (structureHits.length > 0) {
-        let hit = structureHits[0].object;
-        while (hit.parent && hit.parent !== scene) hit = hit.parent;
-        const hitCandidate = selCache.structByMesh.get(hit) || structures.find(c => c.mesh === hit) || enemyStructures.find(c => c.mesh === hit) || null;
+        let hitCandidate = null;
+        for (let hi = 0; hi < structureHits.length; hi++) {
+            let hit = structureHits[hi].object;
+            while (hit.parent && hit.parent !== scene) hit = hit.parent;
+            const cand = selCache.structByMesh.get(hit) || structures.find(c => c.mesh === hit) || enemyStructures.find(c => c.mesh === hit) || null;
+            if (_isStructureSelectable(cand)) { hitCandidate = cand; break; }
+        }
         if (hitCandidate) {
             if (isFriendly({ teamId: playerTeamId }, hitCandidate) && hitCandidate.ownerId !== 'player') {
                 selectedStructure = hitCandidate;

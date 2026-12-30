@@ -2201,15 +2201,43 @@ console.log("✓ Verified distance-attenuated 3D audio, Missile Defender fire so
 
         // 20. Issues #82, #83, #84, #85 regressions: selection cache, extended skirmish stability, audio warm-up/priority, trajectory perf
         {
-            // Issue #82: Selectable candidate cache builds & auto-invalidates on lifecycle change
+            // Issue #82 & #86: Selectable candidate cache updates on spawn AND in-place lifecycle changes (garrison/death/overlap)
             invalidateSelectionCache();
             const c1 = _ensureSelectionCandidateCache();
             const beforeCount = c1.unitMeshes.length;
             const extraU = spawnUnit('tank', new THREE.Vector3(75, 0, 75), 'usa');
+            const behindU = spawnUnit('tank', new THREE.Vector3(76, 0, 76), 'usa');
             const c2 = _ensureSelectionCandidateCache();
-            if (c2.unitMeshes.length !== beforeCount + 1 || c2.unitByMesh.get(extraU.mesh) !== extraU) {
-                throw new Error('Issue #82: Selection candidate cache failed to auto-invalidate on unit spawn!');
+            if (c2.unitMeshes.length !== beforeCount + 2 || c2.unitByMesh.get(extraU.mesh) !== extraU) {
+                throw new Error('Issue #82: Selection candidate cache failed to update on unit spawn!');
             }
+            // In-place garrisoning (same units.length!): extraU must be excluded immediately
+            extraU.garrisonedIn = { type: 'humvee' };
+            extraU.mesh.visible = false;
+            const c3 = _ensureSelectionCandidateCache();
+            if (c3.unitMeshes.includes(extraU.mesh) || !c3.unitMeshes.includes(behindU.mesh)) {
+                throw new Error('Issue #86: In-place garrisoned unit stayed in selection candidate cache!');
+            }
+            // Overlapping hits where first hit is stale/garrisoned must fall through to valid unit behind it
+            const origIntersect = raycaster.intersectObjects;
+            try {
+                raycaster.intersectObjects = () => [{ object: extraU.mesh }, { object: behindU.mesh }];
+                evaluateClickSelection({ clientX: 100, clientY: 100, shiftKey: false, detail: 1, target: { closest: () => null } });
+            } finally {
+                raycaster.intersectObjects = origIntersect;
+            }
+            if (!behindU.selected || extraU.selected) {
+                throw new Error('Issue #86: Stale first raycast hit blocked selection of valid unit behind it!');
+            }
+            extraU.garrisonedIn = null;
+            extraU.mesh.visible = true;
+            extraU.health = 0;
+            const c4 = _ensureSelectionCandidateCache();
+            if (c4.unitMeshes.includes(extraU.mesh)) {
+                throw new Error('Issue #86: In-place dead unit (health=0, same units.length) stayed in selection cache!');
+            }
+            extraU.health = extraU.maxHealth;
+            behindU.selected = false;
 
             // Issue #84: Faction audio warm-up & priority voice bypass under sample cap
             if (typeof warmUpFactionAudio !== 'function' || !window._audioReadinessStats) {
