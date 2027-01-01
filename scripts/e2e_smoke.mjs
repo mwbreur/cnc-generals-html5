@@ -78,8 +78,25 @@ try {
         enemyStructCount: typeof enemyStructures !== 'undefined' ? enemyStructures.length : 0
     }));
 
-    if (stats.cameoCount < 200 || stats.mapCount < 12 || stats.infantryCount < 10 || !stats.hasCanvas || stats.unitCount < 1 || stats.structCount < 1 || stats.enemyStructCount < 1) {
+    if (stats.cameoCount < 200 || stats.mapCount < 17 || stats.infantryCount < 10 || !stats.hasCanvas || stats.unitCount < 1 || stats.structCount < 1 || stats.enemyStructCount < 1) {
         throw new Error(`E2E Skirmish check failed: ${JSON.stringify(stats)}`);
+    }
+
+    // Opt-in real-gameplay screenshot for the README/social preview (issue #92).
+    // Unset in CI, so normal runs are unchanged. Capture with e.g.:
+    //   npm run build && CNC_SCREENSHOT=docs/assets/gameplay.png npm run e2e
+    // This renders the actual game (headless Chromium + SwiftShader WebGL);
+    // inspect the result before committing it — never substitute generated art.
+    if (process.env.CNC_SCREENSHOT) {
+        const shotPath = path.resolve(rootDir, process.env.CNC_SCREENSHOT);
+        fs.mkdirSync(path.dirname(shotPath), { recursive: true });
+        await page.evaluate(() => new Promise((resolve) => {
+            let frames = 0;
+            const step = () => (++frames >= 60 ? resolve() : requestAnimationFrame(step));
+            requestAnimationFrame(step);
+        }));
+        await page.screenshot({ path: shotPath });
+        console.log(`✓ Gameplay screenshot written to ${shotPath}`);
     }
 
     // 2. Two-Peer Multiplayer E2E Stress Test (Host Runtime <-> Client Peer Simulation with simulated packet loss, out-of-order replay & disconnect)
