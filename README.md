@@ -5,6 +5,13 @@ A work-in-progress, browser-based 3D real-time strategy game inspired by **Comma
 **Play Online:** [mwbreur.github.io/cnc-generals-html5](https://mwbreur.github.io/cnc-generals-html5/)  
 **Download Offline / LAN Release (No Docker or Git required):** [GitHub Releases](https://github.com/mwbreur/cnc-generals-html5/releases) — download the latest `.zip`, unzip, and double-click `Play_Windows.bat` (Windows) or `Play_Mac_Linux.command` (Mac/Linux).
 
+**To play you need:** a modern desktop browser with WebGL (Chrome, Edge or
+Firefox recommended), a mouse and keyboard, and — for the online version — an
+internet connection for the first load. No install or account is needed;
+offline/LAN play is covered under [Build and run](#build-and-run). Very large
+battles (200+ units) benefit from a discrete GPU; lower Shadow/FX quality in
+the in-game Options menu if frame rates dip.
+
 > **Project status (`0.9.0-beta`):** Playable beta pre-release. All 3 factions (USA, China, GLA), 17 official maps, Skirmish AI, Map Editor, and P2P/LAN multiplayer are working, while balance parity, large-army (200+ unit) pathing/performance, and multiplayer special-power sync are still being actively polished toward `1.0.0`. See `release/README_PLAY.txt` for current known issues.
 
 ---
@@ -20,6 +27,8 @@ A work-in-progress, browser-based 3D real-time strategy game inspired by **Comma
 - [Development guidelines](#development-guidelines)
 - [Testing and profiling](#testing-and-profiling)
 - [Known limitations and next steps](#known-limitations-and-next-steps)
+- [Contributing](#contributing)
+- [License](#license)
 
 ## Overview
 
@@ -342,3 +351,17 @@ Small, focused improvements are easiest to review. When submitting a change, inc
 4. Any known compatibility or performance trade-offs.
 
 Please avoid committing generated HTML unless the build/deployment workflow specifically requires it.
+
+## License
+
+The original source code written for this project is released under the
+[MIT License](LICENSE). That grant covers **original code only**: EA-derived
+assets bundled for the fan remake (W3D models, official cameos and maps,
+retail audio) and the Command & Conquer / Generals names and trademarks are
+**not** covered by it and remain the property of Electronic Arts Inc. or
+their respective owners — see the scope notice at the top of
+[LICENSE](LICENSE) before copying or redistributing anything. This is an
+independent fan project, not affiliated with or endorsed by Electronic Arts.
+Contributions of original code are accepted under the same MIT terms (see
+[CONTRIBUTING.md](CONTRIBUTING.md)); please do not contribute assets you do
+not have the right to distribute.

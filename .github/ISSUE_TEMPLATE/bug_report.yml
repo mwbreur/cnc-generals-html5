@@ -1,0 +1,59 @@
+name: Bug report
+description: Something in the game does not work as expected
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! The build badge on the main menu shows the exact
+        deployed commit — including it helps a lot.
+  - type: input
+    id: version
+    attributes:
+      label: Version / build
+      description: Release version (e.g. 0.9.0-beta) or the main-menu build badge
+      placeholder: 0.9.0-beta
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Where did it happen?
+      options:
+        - Online (GitHub Pages)
+        - Offline release ZIP
+        - LAN multiplayer (npm run lan / Docker)
+        - Online P2P multiplayer
+        - Local dev build
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Browser and OS
+      placeholder: Chrome 140 on Windows 11
+    validations:
+      required: true
+  - type: input
+    id: match
+    attributes:
+      label: Map, faction and opponent
+      description: e.g. "Tournament Desert, USA vs Hard GLA AI, ~150 units"
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you expected vs what you saw. Attach a screenshot/clip and any browser-console errors if you can.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start a skirmish on …
+        2. Build …
+        3. See …
+    validations:
+      required: true
