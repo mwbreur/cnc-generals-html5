@@ -28,6 +28,7 @@ the in-game Options menu if frame rates dip.
 - [Testing and profiling](#testing-and-profiling)
 - [Known limitations and next steps](#known-limitations-and-next-steps)
 - [Contributing](#contributing)
+- [Support](#support)
 - [License](#license)
 
 ## Overview
@@ -351,6 +352,14 @@ Small, focused improvements are easiest to review. When submitting a change, inc
 4. Any known compatibility or performance trade-offs.
 
 Please avoid committing generated HTML unless the build/deployment workflow specifically requires it.
+
+## Support
+
+This is a hobby fan project and free to play. If you enjoy it and would like
+to support my own time working on the original code and hosting, you can
+[donate via PayPal](https://paypal.me/MichielBreur) — entirely optional;
+donations support my work only and do not buy or license any EA content, which remains the property of
+Electronic Arts.
 
 ## License
 
