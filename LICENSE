@@ -1,4 +1,44 @@
-MIT License
+License and asset notice
+========================
+
+This is an independent, unofficial fan project. It is not affiliated with,
+endorsed by, or sponsored by Electronic Arts Inc. ("EA").
+
+Scope of the MIT grant
+----------------------
+
+The MIT License below applies ONLY to the original source code and original
+documentation written for this project (for example the handwritten game
+engine, UI, tooling and build scripts in `src/js/`, `src/css/`, `src/html/`,
+`tools/`, `scripts/` and `build.js`).
+
+It does NOT apply to, and grants no rights in, any material derived from
+Command & Conquer: Generals / Zero Hour or other third-party works, including
+without limitation:
+
+- W3D model, texture and animation data (e.g. `src/generated/02b_w3d_models.js`);
+- official cameos, shell/HUD graphics and other artwork
+  (e.g. `src/generated/10b_cameos.js`);
+- official skirmish maps and terrain data
+  (e.g. `src/generated/07b_tournament_desert.js`);
+- retail audio recordings and catalogs (e.g. `src/audio/`);
+- the names, logos and trademarks "Command & Conquer", "Generals" and
+  "Zero Hour", and any other EA names, characters, factions, units or
+  insignia.
+
+All such material remains the property of Electronic Arts Inc. or its
+respective owners. Nothing in this file relicenses it, and the MIT permission
+below must not be read as permission to copy, modify, distribute or sell it.
+If you redistribute this project (including release ZIPs), you are responsible
+for ensuring you have the right to distribute any third-party material it
+contains; the intended use is personal, non-commercial play by people who
+own the original game.
+
+Bundled third-party open-source components (for example Three.js and PeerJS
+in `src/vendor/`) remain under their own licenses.
+
+MIT License (original code only)
+--------------------------------
 
 Copyright (c) 2026 mwbreur and C&C: Generals HTML5 Edition contributors
 

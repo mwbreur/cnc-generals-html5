@@ -1,0 +1,19 @@
+name: Feature / parity request
+description: Suggest a gameplay, balance or quality-of-life improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What should change?
+      description: The feature or Generals/Zero Hour behaviour you want, and how it works in the original if applicable.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why?
+      description: What it improves for players (balance, parity, usability, performance).
+    validations:
+      required: true

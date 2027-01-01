@@ -1,5 +1,6 @@
 ========================================================================
   COMMAND & CONQUER: GENERALS & ZERO HOUR — HTML5 EDITION (BETA)
+  Version: 0.9.0-beta (playable beta pre-release, on the road to 1.0.0)
 ========================================================================
 
 HOW TO PLAY LOCALLY (NO DOCKER, NO GIT, NO SETUP REQUIRED)
