@@ -364,6 +364,10 @@ Electronic Arts.
 💬 **Using C&C Generals HTML5? I'd love to hear about it.** Say hi, ask a question, share your setup, or suggest an idea in [Discussions](https://github.com/mwbreur/cnc-generals-html5/discussions) — it's a hobby project, and hearing from real users is the best motivation there is.
 
 ---
+## Security
+
+Please see [SECURITY.md](SECURITY.md) for private vulnerability reporting and safe-testing guidance.
+
 ## License
 
 The original source code written for this project is released under the
