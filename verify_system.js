@@ -770,7 +770,7 @@ vm.runInContext(`
 `, sandbox);
 console.log("✓ Verified EA C&C Generals Zero Hour AI port: A* + String-Pulling pathfinder, Dozer footprint evacuation & sole-benefactor repair, AIDock multi-slot docking, and Skirmish threat/priority engine.");
 
-// 13. Test Official Cameos, Shell/HUD Art, 12 Official Skirmish Maps, SAGE Dry-Valley Water Fix & Minimap/Radar
+// 13. Test Official Cameos, Shell/HUD Art, 17 Official Skirmish Maps, SAGE Dry-Valley Water Fix & Minimap/Radar
 vm.runInContext(`
     {
         // A. Verify Official Cameos & UI Assets from BIG archives
@@ -796,12 +796,21 @@ vm.runInContext(`
             throw new Error("USA Ion Cannon menu alias did not resolve to the official Particle Cannon cameo!");
         }
 
-        // B. Verify all 12 Official EA Skirmish Maps & SAGE Water Behavior
+        // B. Verify all 17 Official EA Skirmish Maps & SAGE Water Behavior
+        // All 17 official maps offered in the skirmish/multiplayer lobbies
+        // (src/html/body.html) and extracted by tools/export_official_map.js:
+        // eleven 2-4P/4P maps, four 6P maps and two 8P maps (issue #91).
         const expectedOfficialMaps = [
             'tournament_desert', 'scorched_earth', 'desert_fury', 'golden_oasis',
             'barren_badlands', 'flash_fire', 'winter_wolf', 'alpine_assault',
-            'final_crusade', 'heartland_shield', 'lone_eagle', 'twilight_flame'
+            'final_crusade', 'heartland_shield', 'lone_eagle',
+            'defcon6', 'green_pastures', 'hostile_dawn', 'red_rock',
+            'twilight_flame', 'fortress_avalanche'
         ];
+        const actualOfficialMaps = Object.keys(window.OFFICIAL_SKIRMISH_MAPS || {}).sort();
+        if (JSON.stringify(actualOfficialMaps) !== JSON.stringify([...expectedOfficialMaps].sort())) {
+            throw new Error('OFFICIAL_SKIRMISH_MAPS keys drifted from the documented 17 official maps: ' + actualOfficialMaps.join(', '));
+        }
         for (const mapKey of expectedOfficialMaps) {
             const m = window.OFFICIAL_SKIRMISH_MAPS && window.OFFICIAL_SKIRMISH_MAPS[mapKey];
             if (!m || !Array.isArray(m.grid) || m.grid.length < 65 || m.grid[0].length !== m.grid.length || !Array.isArray(m.spawns) || m.spawns.length < 2 || !Array.isArray(m.supplies) || m.supplies.length < 2 || !m.tgaDataUrl || !m.terrainDataUrl) {
@@ -846,7 +855,22 @@ vm.runInContext(`
         applyOfficialMenuArt('china');
     }
 `, sandbox);
-console.log("✓ Verified 195 official cameos, 25 shell/HUD graphics, all 12 official EA skirmish maps (HeightMapData + spawns + supply docks + TGA previews), SAGE dry-valley water fix, and minimap terrain + fog radar rendering.");
+console.log("✓ Verified 195 official cameos, 25 shell/HUD graphics, all 17 official EA skirmish maps (HeightMapData + spawns + supply docks + TGA previews), SAGE dry-valley water fix, and minimap terrain + fog radar rendering.");
+
+// Issue #91: the documented official-map count must match the shipped maps,
+// so README/release wording cannot drift from OFFICIAL_SKIRMISH_MAPS again.
+{
+    const shippedMapCount = vm.runInContext('Object.keys(window.OFFICIAL_SKIRMISH_MAPS || {}).length', sandbox);
+    for (const docPath of ['README.md', 'release/README_PLAY.txt']) {
+        const docText = fs.readFileSync(path.join(projectRoot, docPath), 'utf8');
+        const claims = [...docText.matchAll(/(\d+)\s+official(?:\s+skirmish)?\s+maps/gi)].map((m) => Number(m[1]));
+        if (claims.length === 0 || claims.some((c) => c !== shippedMapCount)) {
+            throw new Error(docPath + ' official-map count claim(s) [' + claims.join(', ') +
+                '] do not match the ' + shippedMapCount + ' shipped OFFICIAL_SKIRMISH_MAPS');
+        }
+    }
+    console.log('✓ Verified documented official-map count matches the ' + shippedMapCount + ' shipped maps (README + release/README_PLAY.txt).');
+}
 
 // 14. Test Veterancy Kill Counter, USA Vehicle Drones, Special Unit Mechanics & AI Builder Requirement
 vm.runInContext(`

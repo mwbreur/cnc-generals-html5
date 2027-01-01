@@ -12,7 +12,7 @@ offline/LAN play is covered under [Build and run](#build-and-run). Very large
 battles (200+ units) benefit from a discrete GPU; lower Shadow/FX quality in
 the in-game Options menu if frame rates dip.
 
-> **Project status (`0.9.0-beta`):** Playable beta pre-release. All 3 factions (USA, China, GLA), 17 official maps, Skirmish AI, Map Editor, and P2P/LAN multiplayer are working, while balance parity, large-army (200+ unit) pathing/performance, and multiplayer special-power sync are still being actively polished toward `1.0.0`. See `release/README_PLAY.txt` for current known issues.
+> **Project status (`0.9.0-beta`):** Playable beta pre-release. All 3 factions (USA, China, GLA), 17 official maps (2P, 4P, 6P, 8P), Skirmish AI, Map Editor, and P2P/LAN multiplayer are working, while balance parity, large-army (200+ unit) pathing/performance, and multiplayer special-power sync are still being actively polished toward `1.0.0`. See `release/README_PLAY.txt` for current known issues.
 
 ---
 
@@ -335,7 +335,7 @@ This project is still evolving. In particular:
 - The audio catalogs contain the clips already present in the project; completeness against the original game archives is not yet confirmed.
 - `verify_system.js` covers headless simulation and 350-tick AI Skirmish checks, and `scripts/e2e_smoke.mjs` automates headless Chromium WebGL boot verification in CI; deeper interactive UI/combat E2E scenarios can be added over time.
 - Multiplayer uses PeerJS WebRTC with 10 Hz host-authoritative `state_sync` and client interpolation; further multi-peer stress testing under high latency is ongoing.
-- Large-map pathfinding and builder routing around tight base layouts should continue to be tested across all 12 official skirmish maps.
+- Large-map pathfinding and builder routing around tight base layouts should continue to be tested across all 17 official skirmish maps.
 
 Next focus areas: **high-latency WebRTC stress testing, expanded Playwright gameplay E2E flows, and tight-base pathfinding polish.**
 
