@@ -1,5 +1,5 @@
 # Pin patch-level Node.js 24 LTS release containing the CVE-2026-111497 (Brotli) fix
-FROM node:24.22.1-alpine
+FROM node:26.15.1-alpine
 
 WORKDIR /app
 
