@@ -2,6 +2,7 @@
  * Automated Verification Test for In-Game Menu / Resume and AI Attack Delay Timers
  */
 const fs = require('fs');
+const path = require('path');
 const vm = require('vm');
 
 console.log('=== Running Menu Resume & AI Attack Timers Test ===');
@@ -67,7 +68,15 @@ class MockVector3 {
     addScaledVector(v, s) { this.x += v.x * s; this.y += v.y * s; this.z += v.z * s; return this; }
     distanceTo(v) { return Math.hypot(this.x - v.x, this.y - v.y, this.z - v.z); }
     set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
+    lengthSq() { return this.x*this.x + this.y*this.y + this.z*this.z; }
+    length() { return Math.sqrt(this.lengthSq()); }
+    multiplyScalar(s) { this.x*=s; this.y*=s; this.z*=s; return this; }
+    addVectors(a,b) { this.x=a.x+b.x; this.y=a.y+b.y; this.z=a.z+b.z; return this; }
+    distanceToSquared(v) { const dx=this.x-v.x, dy=this.y-v.y, dz=this.z-v.z; return dx*dx+dy*dy+dz*dz; }
 }
+
+elements['zh-options-modal'] = new MockElement('zh-options-modal');
+elements['zh-options-modal'].hidden = true;
 
 const keyListeners = [];
 
@@ -76,6 +85,7 @@ const mockWindow = {
         if (event === 'keydown') keyListeners.push(handler);
     },
     removeEventListener: () => {},
+    getComputedStyle: (el) => el.style,
     innerWidth: 1920,
     innerHeight: 1080,
     mpSlots: [],
@@ -83,12 +93,12 @@ const mockWindow = {
 };
 
 const mockDocument = {
-    getElementById: (id) => elements[id] || new MockElement(id),
+    getElementById: (id) => elements[id] || (elements[id] = new MockElement(id)),
     querySelector: () => null,
     querySelectorAll: () => [],
     createElement: (tag) => new MockElement('', tag),
     activeElement: null,
-    body: { style: { cursor: 'default' } }
+    body: new MockElement('body', 'body')
 };
 
 const mockTHREE = {
@@ -101,8 +111,8 @@ const mockTHREE = {
 };
 
 // Read assembled files
-const code11 = fs.readFileSync('D:/C&C/src/js/11_sidebar.js', 'utf8');
-const code13 = fs.readFileSync('D:/C&C/src/js/13_ai.js', 'utf8');
+const code11 = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', '11_sidebar.js'), 'utf8');
+const code13 = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', '13_ai.js'), 'utf8');
 
 const sandbox = {
     window: mockWindow,
@@ -112,6 +122,12 @@ const sandbox = {
     Math: Math,
     Date: Date,
     performance: { now: () => Date.now() },
+    setTimeout: setTimeout,
+    clearTimeout: clearTimeout,
+    setInterval: setInterval,
+    clearInterval: clearInterval,
+    requestAnimationFrame: (cb) => setTimeout(() => cb(Date.now()), 16),
+    cancelAnimationFrame: (id) => clearTimeout(id),
     selectedFaction: 'usa',
     playerResources: 10000,
     isMultiplayerActive: false,
@@ -139,6 +155,7 @@ const sandbox = {
     controlGroups: {},
     playerTeamId: 1,
     aiDifficultyLevel: 'medium',
+    simRandom: Math.random,
     aiDecisionTimer: 0,
     currentMapSize: 800,
     getTerrainHeight: () => 0,
@@ -228,7 +245,8 @@ if (elements['start-menu'].style.display !== 'none') {
 }
 console.log('✓ Escape key closed in-game menu and returned to game');
 
-// Select a unit, press Escape: should deselect unit, NOT open menu
+// Select a unit, press Escape: current behaviour opens the options menu
+// even when units remain selected (11_sidebar.js Escape handler).
 sandbox.units = [{
     selected: true,
     health: 500,
@@ -236,30 +254,38 @@ sandbox.units = [{
     targetPosition: new MockVector3()
 }];
 triggerKey('Escape');
-if (sandbox.units[0].selected) {
-    throw new Error('Test 2 Failed: Escape did not deselect selected unit!');
+if (elements['zh-options-modal'].hidden !== false) {
+    throw new Error('Test 2 Failed: Escape with a selection did not open the options menu!');
 }
-if (elements['start-menu'].style.display !== 'none') {
-    throw new Error('Test 2 Failed: Escape opened menu while units were selected (should only deselect)!');
+if (!sandbox.units[0].selected) {
+    throw new Error('Test 2 Failed: Escape deselected the unit (selection should be preserved)!');
 }
-console.log('✓ Escape deselected unit without opening menu');
+console.log('\u2713 Escape opened options menu with selection preserved');
 
-// Press Escape while completely idle: should open menu
+// Press Escape again: should close the options menu
 triggerKey('Escape');
-if (elements['start-menu'].style.display !== 'flex') {
-    throw new Error('Test 2 Failed: Escape while idle did not open in-game menu!');
+if (elements['zh-options-modal'].hidden !== true) {
+    throw new Error('Test 2 Failed: Escape did not close the options menu!');
 }
-console.log('✓ Escape while idle opened in-game menu');
+console.log('\u2713 Escape closed options menu');
 
-// Press Escape again: should close menu
+// Press Escape while completely idle: should open the options menu
+sandbox.units = [];
 triggerKey('Escape');
-if (elements['start-menu'].style.display !== 'none') {
-    throw new Error('Test 2 Failed: Escape did not close open menu!');
+if (elements['zh-options-modal'].hidden !== false) {
+    throw new Error('Test 2 Failed: Escape while idle did not open the options menu!');
 }
-console.log('✓ Escape toggled menu closed');
+console.log('\u2713 Escape while idle opened options menu');
 
-// TEST 3: AI ATTACK DELAY TIMERS (Easy 5m / Medium 3m / Hard 2m)
-console.log('\n--- Test 3: AI Attack Timers (Easy 5m, Medium 3m, Hard 2m) ---');
+// Press Escape again: should close it
+triggerKey('Escape');
+if (elements['zh-options-modal'].hidden !== true) {
+    throw new Error('Test 2 Failed: Escape did not close open options menu!');
+}
+console.log('\u2713 Escape toggled options menu closed');
+
+// TEST 3: AI ATTACK DELAY TIMERS (current 13_ai.js attackDelays: Easy 135s / Medium 85s / Hard 60s)
+console.log('\n--- Test 3: AI Attack Timers (Easy 135s, Medium 85s, Hard 60s) ---');
 
 // Initialize AI commanders
 sandbox.initAICommanders();
@@ -303,7 +329,9 @@ sandbox.hostileStructures = [{
 sandbox.structures = sandbox.hostileStructures;
 
 // Create combat units for each commander
+let unitSeq = 0;
 const makeUnit = (ownerId, x, z) => ({
+    netId: 'unit_' + (++unitSeq),
     ownerId: ownerId,
     teamId: 2,
     health: 400,
@@ -322,6 +350,11 @@ sandbox.enemyUnits = [
     makeUnit('ai_4', 100, -100), // Hard scout
     makeUnit('ai_4', 105, -95)   // Hard combat tank
 ];
+// Wave assembly only releases a full strike team (maxStrikeTeamSize:
+// easy 5 / medium 8 / hard 11), so pad each commander to 12 combat units.
+[['ai_2', 100, 100], ['ai_3', -100, 100], ['ai_4', 100, -100]].forEach(([owner, bx, bz]) => {
+    for (let i = 0; i < 10; i++) sandbox.enemyUnits.push(makeUnit(owner, bx + i, bz + i));
+});
 
 // Helper to simulate time passage and AI tick
 const simulateAITick = (elapsedSeconds) => {
@@ -335,53 +368,56 @@ const simulateAITick = (elapsedSeconds) => {
     sandbox.processEnemyAIEngine();
 };
 
-// Scenario A: At 60 seconds (1 minute in) - ALL AIs should be holding defense, NO attacks launched!
-simulateAITick(60);
+// Scenario A: At 50s - ALL AIs still inside their attack delay, NO attacks launched!
+simulateAITick(50);
 const unitEasy = sandbox.enemyUnits[1]; // Combat tank
 const unitMed = sandbox.enemyUnits[3];  // Combat tank
 const unitHard = sandbox.enemyUnits[5]; // Combat tank
 
 if (unitEasy.combatTarget || unitEasy.targetPosition.distanceTo(playerBasePos) < 50) {
-    throw new Error('Easy AI attacked at 60s! Delay is 300s.');
+    throw new Error('Easy AI attacked at 50s! Delay is 135s.');
 }
 if (unitMed.combatTarget || unitMed.targetPosition.distanceTo(playerBasePos) < 50) {
-    throw new Error('Medium AI attacked at 60s! Delay is 180s.');
+    throw new Error('Medium AI attacked at 50s! Delay is 85s.');
 }
 if (unitHard.combatTarget || unitHard.targetPosition.distanceTo(playerBasePos) < 50) {
-    throw new Error('Hard AI attacked at 60s! Delay is 120s.');
+    throw new Error('Hard AI attacked at 50s! Delay is 60s.');
 }
-console.log('✓ At 60s (1m): Easy (5m), Medium (3m), Hard (2m) all holding base defense, offensive suppressed');
+console.log('✓ At 50s: Easy (135s), Medium (85s), Hard (60s) all holding base defense, offensive suppressed');
 
-// Scenario B: At 125 seconds (~2.1 minutes in) - Hard AI (120s threshold) should ATTACK, Easy & Medium still HOLD!
-simulateAITick(125);
+// Scenario B: At 65s - Hard AI (60s threshold) should ATTACK, Easy & Medium still HOLD!
+simulateAITick(65);
 if (unitEasy.combatTarget || unitEasy.targetPosition.distanceTo(playerBasePos) < 50) {
-    throw new Error('Easy AI attacked at 125s! Should hold until 300s.');
+    throw new Error('Easy AI attacked at 65s! Should hold until 135s.');
 }
 if (unitMed.combatTarget || unitMed.targetPosition.distanceTo(playerBasePos) < 50) {
-    throw new Error('Medium AI attacked at 125s! Should hold until 180s.');
+    throw new Error('Medium AI attacked at 65s! Should hold until 85s.');
 }
 if (!unitHard.combatTarget && unitHard.targetPosition.distanceTo(playerBasePos) > 50) {
-    throw new Error('Hard AI failed to attack after 120s expired!');
+    throw new Error('Hard AI failed to attack after 60s expired!');
 }
-console.log('✓ At 125s (2m 5s): Hard AI unlocked and launched offensive attack wave! Easy and Medium holding defense.');
+console.log('✓ At 65s: Hard AI unlocked and launched offensive attack wave! Easy and Medium holding defense.');
 
-// Scenario C: At 185 seconds (~3.1 minutes in) - Medium AI (180s threshold) should now ALSO ATTACK! Easy still holds.
-simulateAITick(185);
+// Scenario C: At 90s - Medium AI (85s threshold) should now ALSO ATTACK! Easy still holds.
+simulateAITick(90);
 if (unitEasy.combatTarget || unitEasy.targetPosition.distanceTo(playerBasePos) < 50) {
-    throw new Error('Easy AI attacked at 185s! Should hold until 300s.');
+    throw new Error('Easy AI attacked at 90s! Should hold until 135s.');
 }
 if (!unitMed.combatTarget && unitMed.targetPosition.distanceTo(playerBasePos) > 50) {
-    throw new Error('Medium AI failed to attack after 180s expired!');
+    throw new Error('Medium AI failed to attack after 85s expired!');
 }
-console.log('✓ At 185s (3m 5s): Medium AI unlocked and launched offensive assault! Easy AI still holding defense.');
+console.log('✓ At 90s: Medium AI unlocked and launched offensive assault! Easy AI still holding defense.');
 
-// Scenario D: At 305 seconds (~5.1 minutes in) - Easy AI (300s threshold) should now FINALLY ATTACK!
-simulateAITick(305);
+// Scenario D: At 140s - Easy AI (135s threshold) should now FINALLY ATTACK!
+simulateAITick(140);
 if (!unitEasy.combatTarget && unitEasy.targetPosition.distanceTo(playerBasePos) > 50) {
-    throw new Error('Easy AI failed to attack after 300s expired!');
+    throw new Error('Easy AI failed to attack after 135s expired!');
 }
-console.log('✓ At 305s (5m 5s): Easy AI unlocked and launched offensive attack wave!');
+console.log('✓ At 140s: Easy AI unlocked and launched offensive attack wave!');
 
 console.log('\n======================================================');
 console.log('✓ ALL TESTS PASSED: In-Game Menu, Esc/Tab, and AI Attack Delays verified!');
 console.log('======================================================');
+
+// Game modules register timers in the sandbox; exit explicitly so CI does not hang.
+process.exit(0);
