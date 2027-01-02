@@ -29,6 +29,7 @@ the in-game Options menu if frame rates dip.
 - [Known limitations and next steps](#known-limitations-and-next-steps)
 - [Contributing](#contributing)
 - [Support](#support)
+- [Security](#security)
 - [License](#license)
 
 ## Overview
@@ -308,8 +309,8 @@ The repository includes `verify_system.js`, a Node VM verification suite that va
 For browser-level WebGL and asset loading verification, run the Playwright smoke test after `node build.js`:
 
 ```bash
-npm install --no-save playwright
-npx playwright install chromium
+npm ci   # installs the pinned Playwright from package-lock.json
+npx playwright install --only-shell chromium
 node scripts/e2e_smoke.mjs
 ```
 
@@ -352,6 +353,11 @@ Small, focused improvements are easiest to review. When submitting a change, inc
 4. Any known compatibility or performance trade-offs.
 
 Please avoid committing generated HTML unless the build/deployment workflow specifically requires it.
+
+Full setup, testing, and review details are in
+[CONTRIBUTING.md](CONTRIBUTING.md); notable changes are recorded in
+[CHANGELOG.md](CHANGELOG.md), and community standards in
+[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
 ## Support
 
