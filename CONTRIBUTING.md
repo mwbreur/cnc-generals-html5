@@ -37,8 +37,8 @@ npm test           # lint + verify_system + audio checks + build
 Browser E2E (also run in CI):
 
 ```bash
-npm install --no-save playwright
-npx playwright install chromium
+npm ci   # installs the pinned Playwright from package-lock.json
+npx playwright install --only-shell chromium
 node build.js && node scripts/e2e_smoke.mjs
 ```
 
@@ -57,3 +57,20 @@ Use the bug-report template. The in-game build badge (main menu, bottom)
 shows the exact deployed commit — include it, plus browser/OS, map, faction,
 game mode (skirmish / LAN / online P2P) and steps to reproduce. A screenshot
 or short clip and any browser-console errors help a lot.
+
+## Where to ask, and what to expect
+
+- **Questions, ideas, showing off a match:** [Discussions](https://github.com/mwbreur/cnc-generals-html5/discussions).
+- **Bugs:** an issue with the bug-report template (build badge, browser/OS,
+  map, faction, mode, steps).
+- **Security problems:** never a public issue — follow
+  [SECURITY.md](SECURITY.md).
+- **Notable changes:** add a line under `[Unreleased]` in
+  [CHANGELOG.md](CHANGELOG.md) in the same PR.
+- **Branches:** work on a topic branch off `master` and open a pull request;
+  CI (build, `npm test`, Playwright E2E) must be green before merging.
+
+This is a hobby fan project maintained in spare time, so review can take a
+few days — small, focused PRs with measurements where relevant get looked
+at first. By taking part you agree to the
+[Code of Conduct](CODE_OF_CONDUCT.md).
